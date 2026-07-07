@@ -4,3 +4,20 @@ dist
 *.local
 .env
 .env.*
+docs
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test coverage
+coverage
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode
+*.swp
+*.swo

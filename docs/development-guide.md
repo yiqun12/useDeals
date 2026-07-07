@@ -1,29 +1,29 @@
-# useDeals Hook 开发文档
+# useDeals Hook Development Guide
 
-## 1. 工程配置
+## 1. Project Configuration
 
-### 1.1 依赖清单
+### 1.1 Dependencies
 
-#### 运行时依赖
+#### Runtime Dependencies
 
-| 包名 | 用途 |
-|------|------|
-| `react` | React 核心库 |
-| `react-dom` | React DOM 渲染（测试环境需要） |
-| `@tanstack/react-query` | 数据请求和缓存管理 |
+| Package | Purpose |
+|---------|---------|
+| `react` | React core library |
+| `react-dom` | React DOM rendering (required for testing) |
+| `@tanstack/react-query` | Data fetching and cache management |
 
-#### 开发依赖
+#### Dev Dependencies
 
-| 包名 | 用途 |
-|------|------|
-| `typescript` | TypeScript 编译器 |
-| `vitest` | 测试框架 |
-| `@testing-library/react` | React 组件/Hook 测试工具 |
-| `jsdom` | 浏览器环境模拟（Vitest 环境） |
-| `@types/react` | React 类型定义 |
-| `@types/react-dom` | React DOM 类型定义 |
+| Package | Purpose |
+|---------|---------|
+| `typescript` | TypeScript compiler |
+| `vitest` | Testing framework |
+| `@testing-library/react` | React component/Hook testing utilities |
+| `jsdom` | Browser environment simulation (Vitest environment) |
+| `@types/react` | React type definitions |
+| `@types/react-dom` | React DOM type definitions |
 
-### 1.2 package.json 配置
+### 1.2 package.json Configuration
 
 ```json
 {
@@ -52,7 +52,7 @@
 }
 ```
 
-### 1.3 tsconfig.json 配置
+### 1.3 tsconfig.json Configuration
 
 ```json
 {
@@ -83,9 +83,9 @@
 }
 ```
 
-### 1.4 Vitest 配置
+### 1.4 Vitest Configuration
 
-创建 `vitest.config.ts`：
+Create `vitest.config.ts`:
 
 ```typescript
 import { defineConfig } from "vitest/config";
@@ -102,44 +102,44 @@ export default defineConfig({
 
 ---
 
-## 2. 项目目录结构
+## 2. Project Directory Structure
 
 ```
 useDeals/
 ├── docs/
-│   ├── detailed-design.md       # 详细设计文档
-│   └── development-guide.md     # 本文档
-├── package.json                 # 项目配置与依赖
-├── tsconfig.json                # TypeScript 配置
-├── vitest.config.ts             # 测试配置
-├── README.md                    # 需求文档（已提供）
-├── sample-outputs/              # 模拟数据（已提供，不可修改）
+│   ├── detailed-design.md       # Detailed design document
+│   └── development-guide.md     # This document
+├── package.json                 # Project config and dependencies
+├── tsconfig.json                # TypeScript configuration
+├── vitest.config.ts             # Test configuration
+├── README.md                    # Requirements document (provided)
+├── sample-outputs/              # Mock data (provided, read-only)
 │   ├── deals-by-date/
 │   ├── deals-by-is-top-deal-and-updated-at/
 │   └── deals-by-is-lightning-deal-and-updated-at/
 └── src/
-    ├── api.ts                   # API 函数（已提供，不可修改）
-    ├── pagination.ts            # 分页引擎（已提供，不可修改）
-    ├── types.ts                 # 类型定义（已提供）
-    ├── useDeals.ts              # 自定义 Hook（待实现）
-    └── useDeals.test.ts         # 测试文件（待实现）
+    ├── api.ts                   # API functions (provided, read-only)
+    ├── pagination.ts            # Pagination engine (provided, read-only)
+    ├── types.ts                 # Type definitions (provided)
+    ├── useDeals.ts              # Custom Hook (to implement)
+    └── useDeals.test.ts         # Test file (to implement)
 ```
 
 ---
 
-## 3. 实现步骤
+## 3. Implementation Steps
 
-### 步骤 1：初始化项目配置
+### Step 1: Initialize Project Configuration
 
-1. 编写 `package.json`，添加上述依赖
-2. 编写 `tsconfig.json`
-3. 编写 `vitest.config.ts`
-4. 执行 `npm install` 安装依赖
-5. 验证：`npx tsc --noEmit` 应无编译错误
+1. Write `package.json` with the dependencies listed above
+2. Write `tsconfig.json`
+3. Write `vitest.config.ts`
+4. Run `npm install` to install dependencies
+5. Verify: `npx tsc --noEmit` should produce no compilation errors
 
-### 步骤 2：实现查询路由映射
+### Step 2: Implement Query Route Mapping
 
-在 `src/useDeals.ts` 中创建查询配置映射表：
+Create the query configuration mapping in `src/useDeals.ts`:
 
 ```typescript
 import {
@@ -185,12 +185,12 @@ const QUERY_CONFIG: Record<ListingType, QueryConfig> = {
 };
 ```
 
-**要点：**
-- `apiFn` 统一为接受 variables 对象的函数
-- `fixedVariables` 存储各查询类型的必需固定参数
-- `responseKey` 用于从嵌套响应中提取 `ModelDealConnection`
+**Key points:**
+- `apiFn` is unified as a function that accepts a variables object
+- `fixedVariables` stores the required fixed parameters for each query type
+- `responseKey` is used to extract `ModelDealConnection` from the nested response
 
-### 步骤 3：基于 useInfiniteQuery 实现基本分页
+### Step 3: Implement Basic Pagination with useInfiniteQuery
 
 ```typescript
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -242,33 +242,33 @@ export function useDeals(options: UseDealsOptions): UseDealsReturn {
       lastPage.nextToken ?? undefined,
   });
 
-  // ... 后续步骤补充
+  // ... continued in subsequent steps
 }
 ```
 
-**关键点：**
-- `queryKey` 包含 `listingType` 和 `sortDirection`，确保参数变更时自动刷新
-- `initialPageParam` 设为 `null`，表示首次请求无 `nextToken`
-- `getNextPageParam` 返回 `undefined` 表示无更多数据（TanStack Query 约定）
+**Key points:**
+- `queryKey` includes `listingType` and `sortDirection` to ensure automatic refresh on parameter changes
+- `initialPageParam` is set to `null`, meaning no `nextToken` for the first request
+- `getNextPageParam` returning `undefined` indicates no more data (TanStack Query convention)
 
-### 步骤 4：实现参数变更时的自动重置
+### Step 4: Implement Automatic Reset on Parameter Changes
 
-TanStack Query 的 `queryKey` 机制天然支持：当 `queryKey` 变化时，旧查询的数据自动隔离，新查询从零开始。
+TanStack Query's `queryKey` mechanism natively supports this: when `queryKey` changes, old query data is automatically isolated, and a new query starts from scratch.
 
-对于一致页面大小模式的缓冲区，需要额外处理：
+For the consistent page size buffer, additional handling is needed:
 
 ```typescript
 import { useState, useEffect, useRef, useMemo } from "react";
 
 export function useDeals(options: UseDealsOptions): UseDealsReturn {
-  // ... 前面的代码 ...
+  // ... previous code ...
 
-  // 追踪上一次的 key，用于检测变更
+  // Track the previous key to detect changes
   const currentKey = `${listingType}:${sortDirection}`;
   const prevKeyRef = useRef(currentKey);
   const [exposedPageCount, setExposedPageCount] = useState(0);
 
-  // 参数变更时重置缓冲区状态
+  // Reset buffer state on parameter changes
   useEffect(() => {
     if (prevKeyRef.current !== currentKey) {
       setExposedPageCount(0);
@@ -276,16 +276,16 @@ export function useDeals(options: UseDealsOptions): UseDealsReturn {
     }
   }, [currentKey]);
 
-  // ... 后续步骤补充
+  // ... continued in subsequent steps
 }
 ```
 
-### 步骤 5：实现完整加载模式（exhaustAll）
+### Step 5: Implement Full Loading Mode (exhaustAll)
 
-在 Hook 中添加自动翻页的 effect：
+Add an auto-pagination effect in the Hook:
 
 ```typescript
-// 完整加载模式：自动加载所有页
+// Full loading mode: automatically load all pages
 useEffect(() => {
   if (
     exhaustAll &&
@@ -304,53 +304,53 @@ useEffect(() => {
 ]);
 ```
 
-**工作原理：**
-1. 每次新页数据到达，`infiniteQuery.data` 变化触发 effect
-2. effect 检查 `hasNextPage`，若为 `true` 则继续请求
-3. 直到 `nextToken === null`（`getNextPageParam` 返回 `undefined`），`hasNextPage` 变为 `false`，循环结束
+**How it works:**
+1. Each time new page data arrives, `infiniteQuery.data` changes trigger the effect
+2. The effect checks `hasNextPage`; if `true`, it continues requesting
+3. Until `nextToken === null` (`getNextPageParam` returns `undefined`), `hasNextPage` becomes `false`, and the loop ends
 
-### 步骤 6：实现一致页面大小的缓冲逻辑
+### Step 6: Implement Consistent Page Size Buffering Logic
 
-这是最复杂的部分。核心思路：
+This is the most complex part. Core approach:
 
 ```typescript
 export function useDeals(options: UseDealsOptions): UseDealsReturn {
-  // ... 前面的配置和 query 代码 ...
+  // ... previous configuration and query code ...
 
-  // 将所有已获取的页面平铺为一维数组
+  // Flatten all fetched pages into a single array
   const allFetchedDeals = useMemo(
     () => infiniteQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [infiniteQuery.data],
   );
 
-  // API 是否还有更多数据
+  // Whether the API has more data
   const apiHasMore = infiniteQuery.hasNextPage ?? false;
 
-  // 当前应暴露的 deal 数量
+  // Current number of deals to expose
   const exposedCount = exposedPageCount * pageSize;
 
-  // 计算消费者可见的 deals
+  // Compute consumer-visible deals
   const deals = useMemo(() => {
     if (pageSize && !exhaustAll) {
-      // 一致页面大小模式
+      // Consistent page size mode
       return allFetchedDeals.slice(0, exposedCount);
     }
-    // 基本分页或 exhaustAll 模式：直接暴露全部已获取数据
+    // Basic pagination or exhaustAll mode: expose all fetched data
     return allFetchedDeals;
   }, [allFetchedDeals, exposedCount, pageSize, exhaustAll]);
 
-  // 缓冲区是否有足够的数据供下一页使用
+  // Whether the buffer has enough data for the next page
   const bufferHasEnough = allFetchedDeals.length >= exposedCount + pageSize;
 
-  // 消费者视角的 hasNextPage
+  // Consumer-facing hasNextPage
   const hasNextPage = pageSize && !exhaustAll
     ? bufferHasEnough || apiHasMore
     : apiHasMore;
 
-  // 是否已完全加载
+  // Whether all data has been fully loaded
   const isExhausted = !apiHasMore && exposedCount >= allFetchedDeals.length;
 
-  // 当缓冲区不足且 API 有更多数据时，自动预取
+  // Auto-prefetch when buffer is insufficient and API has more data
   useEffect(() => {
     if (
       pageSize &&
@@ -363,20 +363,20 @@ export function useDeals(options: UseDealsOptions): UseDealsReturn {
     }
   }, [bufferHasEnough, apiHasMore, infiniteQuery.isFetchingNextPage, pageSize, exhaustAll]);
 
-  // 消费者的 fetchNextPage
+  // Consumer's fetchNextPage
   const fetchNextPage = useCallback(() => {
     if (pageSize && !exhaustAll) {
-      // 一致页面大小模式
+      // Consistent page size mode
       if (bufferHasEnough) {
         setExposedPageCount((prev) => prev + 1);
       } else if (!apiHasMore) {
-        // 最后一页：暴露剩余所有数据
+        // Last page: expose all remaining data
         if (allFetchedDeals.length > exposedCount) {
           setExposedPageCount((prev) => prev + 1);
         }
       }
     } else {
-      // 基本分页或 exhaustAll 模式
+      // Basic pagination or exhaustAll mode
       infiniteQuery.fetchNextPage();
     }
   }, [pageSize, exhaustAll, bufferHasEnough, apiHasMore, allFetchedDeals.length, exposedCount]);
@@ -393,43 +393,43 @@ export function useDeals(options: UseDealsOptions): UseDealsReturn {
 }
 ```
 
-**关键实现细节：**
+**Key implementation details:**
 
-1. **双层分页**：API 层分页（由 TanStack Query 管理）和消费者层分页（由 `exposedPageCount` 管理）
-2. **自动预取**：当缓冲区数据不足时，自动向 API 请求更多数据
-3. **最后一页处理**：API 无更多数据时，剩余数据作为最后一页（可能少于 pageSize）
+1. **Dual-layer pagination**: API-level pagination (managed by TanStack Query) and consumer-level pagination (managed by `exposedPageCount`)
+2. **Auto-prefetch**: Automatically requests more data from the API when buffer is insufficient
+3. **Last page handling**: When API has no more data, remaining data is exposed as the last page (may be less than pageSize)
 
-### 步骤 7：编写测试用例
+### Step 7: Write Test Cases
 
-详见下方测试方案章节。
-
----
-
-## 4. 文件规模约束（300 行限制）
-
-### 4.1 规则
-
-- 单个代码文件（`.ts` / `.tsx`）不超过 **300 行**（不含空行和纯注释行）
-- **豁免**：CSS/样式文件、测试文件（`*.test.ts`）
-- README 要求分页归一化和缓冲逻辑全部在 `useDeals.ts` 中，因此不应为满足行数限制而拆分核心逻辑
-
-### 4.2 行数估算
-
-| 文件 | 内容 | 预估行数 | 达标 |
-|------|------|---------|------|
-| `src/useDeals.ts` | 类型 + 查询路由 + Hook（含缓冲区、exhaustAll） | ~180 行 | ✅ |
-| `src/types.ts` | 已提供，只读 | 124 行 | ✅ |
-| `src/api.ts` | 已提供，只读 | 55 行 | ✅ |
-| `src/pagination.ts` | 已提供，只读 | 174 行 | ✅ |
-| `src/useDeals.test.ts` | 测试文件（豁免） | ~350 行 | 豁免 |
-
-当前方案无需拆分文件，`useDeals.ts` 远低于 300 行上限。
+See the testing section below.
 
 ---
 
-## 5. 核心代码完整结构
+## 4. File Size Constraints (300 Line Limit)
 
-以下是 `src/useDeals.ts` 的完整骨架：
+### 4.1 Rules
+
+- Single code file (`.ts` / `.tsx`) must not exceed **300 lines** (excluding blank lines and pure comment lines)
+- **Exempt**: CSS/style files, test files (`*.test.ts`)
+- README requires that pagination normalization and buffering logic all reside in `useDeals.ts`, so core logic should not be split just to meet the line limit
+
+### 4.2 Line Count Estimates
+
+| File | Content | Estimated Lines | Compliant |
+|------|---------|----------------|-----------|
+| `src/useDeals.ts` | Types + query routing + Hook (with buffer, exhaustAll) | ~180 lines | ✅ |
+| `src/types.ts` | Provided, read-only | 124 lines | ✅ |
+| `src/api.ts` | Provided, read-only | 55 lines | ✅ |
+| `src/pagination.ts` | Provided, read-only | 174 lines | ✅ |
+| `src/useDeals.test.ts` | Test file (exempt) | ~350 lines | Exempt |
+
+The current approach requires no file splitting; `useDeals.ts` is well below the 300-line limit.
+
+---
+
+## 5. Complete Core Code Structure
+
+Below is the complete skeleton of `src/useDeals.ts`:
 
 ```typescript
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -441,7 +441,7 @@ import {
 } from "./api.js";
 import type { Deal, ModelDealConnection, ModelSortDirection } from "./types.js";
 
-// ==================== 类型定义 ====================
+// ==================== Type Definitions ====================
 
 export type ListingType = "recent" | "top" | "lightning";
 
@@ -462,38 +462,38 @@ export interface UseDealsReturn {
   error: Error | null;
 }
 
-// ==================== 查询路由配置 ====================
+// ==================== Query Route Configuration ====================
 
-// QUERY_CONFIG 映射表（见步骤 2）
+// QUERY_CONFIG mapping table (see Step 2)
 
-// ==================== Hook 实现 ====================
+// ==================== Hook Implementation ====================
 
 export function useDeals(options: UseDealsOptions): UseDealsReturn {
-  // 1. 解构参数，设置默认值
-  // 2. 获取查询配置
-  // 3. 配置 useInfiniteQuery
-  // 4. 缓冲区状态管理
-  // 5. 参数变更重置逻辑
-  // 6. exhaustAll 自动加载
-  // 7. 一致页面大小的缓冲区预取
-  // 8. 计算消费者可见数据
-  // 9. 封装 fetchNextPage
-  // 10. 返回结果
+  // 1. Destructure params, set defaults
+  // 2. Get query configuration
+  // 3. Configure useInfiniteQuery
+  // 4. Buffer state management
+  // 5. Parameter change reset logic
+  // 6. exhaustAll auto-loading
+  // 7. Consistent page size buffer prefetch
+  // 8. Compute consumer-visible data
+  // 9. Wrap fetchNextPage
+  // 10. Return result
 }
 ```
 
 ---
 
-## 6. 测试方案
+## 6. Testing Strategy
 
-### 6.1 测试框架与工具
+### 6.1 Testing Framework and Tools
 
-- **测试框架**：Vitest（与 Vite 生态集成，支持 ESM，速度快）
-- **React 测试工具**：`@testing-library/react` 的 `renderHook` 和 `act`
-- **断言**：Vitest 内置（兼容 Jest API）
-- **Spy/Mock**：`vi.spyOn` 监控 API 函数调用
+- **Test Framework**: Vitest (integrated with Vite ecosystem, supports ESM, fast)
+- **React Testing Tools**: `renderHook` and `act` from `@testing-library/react`
+- **Assertions**: Vitest built-in (compatible with Jest API)
+- **Spy/Mock**: `vi.spyOn` to monitor API function calls
 
-### 6.2 测试辅助设施
+### 6.2 Test Utilities
 
 ```typescript
 // useDeals.test.ts
@@ -522,13 +522,13 @@ function createWrapper() {
 }
 ```
 
-### 6.3 测试用例清单
+### 6.3 Test Case List
 
-#### 测试 1：查询路由 — 每种 listingType 调用正确的 API 函数
+#### Test 1: Query Routing — Each listingType calls the correct API function
 
 ```typescript
-describe("查询路由", () => {
-  it("listingType='recent' 应调用 dealsByDate", async () => {
+describe("Query Routing", () => {
+  it("listingType='recent' should call dealsByDate", async () => {
     const spy = vi.spyOn(api, "dealsByDate");
     const { result } = renderHook(
       () => useDeals({ listingType: "recent" }),
@@ -539,13 +539,13 @@ describe("查询路由", () => {
       expect(spy).toHaveBeenCalled();
     });
 
-    // 验证传入了正确的固定参数
+    // Verify correct fixed parameters were passed
     expect(spy).toHaveBeenCalledWith(
       expect.objectContaining({ search_by_time: expect.any(String) }),
     );
   });
 
-  it("listingType='top' 应调用 dealsByIsTopDealAndUpdatedAt", async () => {
+  it("listingType='top' should call dealsByIsTopDealAndUpdatedAt", async () => {
     const spy = vi.spyOn(api, "dealsByIsTopDealAndUpdatedAt");
     const { result } = renderHook(
       () => useDeals({ listingType: "top" }),
@@ -561,7 +561,7 @@ describe("查询路由", () => {
     );
   });
 
-  it("listingType='lightning' 应调用 dealsByIsLightningDealAndUpdatedAt", async () => {
+  it("listingType='lightning' should call dealsByIsLightningDealAndUpdatedAt", async () => {
     const spy = vi.spyOn(api, "dealsByIsLightningDealAndUpdatedAt");
     const { result } = renderHook(
       () => useDeals({ listingType: "lightning" }),
@@ -579,11 +579,11 @@ describe("查询路由", () => {
 });
 ```
 
-#### 测试 2：排序重置 — 切换参数后清空数据
+#### Test 2: Sort Reset — Data clears after parameter switch
 
 ```typescript
-describe("排序重置", () => {
-  it("切换 sortDirection 应清空数据并重新请求", async () => {
+describe("Sort Reset", () => {
+  it("switching sortDirection should clear data and re-fetch", async () => {
     const { result, rerender } = renderHook(
       ({ sortDirection }) =>
         useDeals({ listingType: "recent", sortDirection }),
@@ -593,26 +593,26 @@ describe("排序重置", () => {
       },
     );
 
-    // 等待首次加载完成
+    // Wait for initial load to complete
     await waitFor(() => {
       expect(result.current.deals.length).toBeGreaterThan(0);
     });
 
     const ascDeals = [...result.current.deals];
 
-    // 切换排序方向
+    // Switch sort direction
     rerender({ sortDirection: "DESC" });
 
-    // 等待新数据加载
+    // Wait for new data to load
     await waitFor(() => {
       expect(result.current.deals.length).toBeGreaterThan(0);
     });
 
-    // 验证数据已重置（新数据与旧数据不同）
+    // Verify data has been reset (new data differs from old)
     expect(result.current.deals[0]?.id).not.toBe(ascDeals[0]?.id);
   });
 
-  it("切换 listingType 应清空数据并重新请求", async () => {
+  it("switching listingType should clear data and re-fetch", async () => {
     const { result, rerender } = renderHook(
       ({ listingType }) =>
         useDeals({ listingType }),
@@ -634,17 +634,17 @@ describe("排序重置", () => {
       expect(result.current.deals.length).toBeGreaterThan(0);
     });
 
-    // 验证 API 调用已切换
+    // Verify API call has switched
     expect(result.current.deals).not.toEqual(recentDeals);
   });
 });
 ```
 
-#### 测试 3（Stretch A）：完整加载
+#### Test 3 (Stretch A): Full Loading
 
 ```typescript
-describe("完整加载 (Stretch A)", () => {
-  it("exhaustAll 模式应加载全部 1000 条 deals", async () => {
+describe("Full Loading (Stretch A)", () => {
+  it("exhaustAll mode should load all 1000 deals", async () => {
     const { result } = renderHook(
       () => useDeals({ listingType: "recent", exhaustAll: true }),
       { wrapper: createWrapper() },
@@ -657,14 +657,14 @@ describe("完整加载 (Stretch A)", () => {
       { timeout: 30000 },
     );
 
-    // 验证总数
+    // Verify total count
     expect(result.current.deals).toHaveLength(1000);
 
-    // 验证 ID 唯一性
+    // Verify ID uniqueness
     const ids = result.current.deals.map((d) => d.id);
     expect(new Set(ids).size).toBe(1000);
 
-    // 验证排序正确性（ASC 默认，按 createdAt）
+    // Verify sort order (ASC default, by createdAt)
     for (let i = 1; i < result.current.deals.length; i++) {
       expect(
         result.current.deals[i].createdAt >= result.current.deals[i - 1].createdAt,
@@ -672,7 +672,7 @@ describe("完整加载 (Stretch A)", () => {
     }
   });
 
-  it("exhaustAll + DESC 应按降序排列", async () => {
+  it("exhaustAll + DESC should sort in descending order", async () => {
     const { result } = renderHook(
       () =>
         useDeals({
@@ -692,7 +692,7 @@ describe("完整加载 (Stretch A)", () => {
 
     expect(result.current.deals).toHaveLength(1000);
 
-    // Top deals 按 updatedAt 排序
+    // Top deals sorted by updatedAt
     for (let i = 1; i < result.current.deals.length; i++) {
       expect(
         result.current.deals[i].updatedAt <= result.current.deals[i - 1].updatedAt,
@@ -702,11 +702,11 @@ describe("完整加载 (Stretch A)", () => {
 });
 ```
 
-#### 测试 4（Stretch B）：一致页面大小
+#### Test 4 (Stretch B): Consistent Page Sizes
 
 ```typescript
-describe("一致页面大小 (Stretch B)", () => {
-  it("每页应返回固定 pageSize 条数据（最后页除外）", async () => {
+describe("Consistent Page Sizes (Stretch B)", () => {
+  it("each page should return a fixed pageSize number of items (except last page)", async () => {
     const TARGET_PAGE_SIZE = 20;
     const { result } = renderHook(
       () =>
@@ -719,7 +719,7 @@ describe("一致页面大小 (Stretch B)", () => {
 
     const pageSizes: number[] = [];
 
-    // 持续翻页直到无更多数据
+    // Keep paginating until no more data
     while (true) {
       await waitFor(() => {
         expect(result.current.isLoading).toBe(false);
@@ -741,11 +741,11 @@ describe("一致页面大小 (Stretch B)", () => {
       });
     }
 
-    // 验证除最后一页外，每页都是 TARGET_PAGE_SIZE
-    // 更简单的验证方式：加载全部后验证每次增量
+    // Verify that all pages except the last have TARGET_PAGE_SIZE
+    // Simpler verification: load all and verify each increment
   });
 
-  it("配合 exhaustAll 仍应返回 1000 条唯一 deals", async () => {
+  it("with exhaustAll should still return 1000 unique deals", async () => {
     const { result } = renderHook(
       () =>
         useDeals({
@@ -771,79 +771,79 @@ describe("一致页面大小 (Stretch B)", () => {
 });
 ```
 
-### 6.4 测试验证矩阵
+### 6.4 Test Verification Matrix
 
-| 测试场景 | 验证项 | 预期结果 |
-|---------|--------|---------|
-| `listingType="recent"` | 调用 `dealsByDate` | spy 被调用 |
-| `listingType="top"` | 调用 `dealsByIsTopDealAndUpdatedAt` | spy 被调用 |
-| `listingType="lightning"` | 调用 `dealsByIsLightningDealAndUpdatedAt` | spy 被调用 |
-| 切换 `sortDirection` | 数据清空并重新加载 | 新数据与旧数据不同 |
-| 切换 `listingType` | 数据清空并重新加载 | 调用新的 API 函数 |
-| `exhaustAll=true` | 加载全部数据 | 1000 条、ID 唯一、排序正确 |
-| `exhaustAll=true` + `DESC` | 降序排列 | 排序字段单调递减 |
-| `pageSize=20` | 固定页面大小 | 每页 20 条（最后页可短） |
-| `pageSize=20` + `exhaustAll` | 一致页面 + 完整加载 | 1000 条唯一 deals |
+| Test Scenario | Verification | Expected Result |
+|---------------|-------------|-----------------|
+| `listingType="recent"` | Calls `dealsByDate` | spy is called |
+| `listingType="top"` | Calls `dealsByIsTopDealAndUpdatedAt` | spy is called |
+| `listingType="lightning"` | Calls `dealsByIsLightningDealAndUpdatedAt` | spy is called |
+| Switch `sortDirection` | Data clears and reloads | New data differs from old |
+| Switch `listingType` | Data clears and reloads | New API function is called |
+| `exhaustAll=true` | Loads all data | 1000 items, unique IDs, correct sort |
+| `exhaustAll=true` + `DESC` | Descending order | Sort field monotonically decreasing |
+| `pageSize=20` | Fixed page size | 20 items per page (last page may be shorter) |
+| `pageSize=20` + `exhaustAll` | Consistent pages + full load | 1000 unique deals |
 
-### 6.5 测试注意事项
+### 6.5 Testing Notes
 
-1. **异步处理**：API 函数虽然是同步的，但 TanStack Query 内部使用 Promise 处理，测试中需要使用 `waitFor` 等待状态更新
-2. **QueryClient 隔离**：每个测试用例使用独立的 `QueryClient`，避免缓存干扰
-3. **禁用重试**：测试中将 `retry` 设为 `false`，避免错误重试影响测试结果
-4. **工作目录**：测试必须从项目根目录运行（`npx vitest`），否则 `pagination.ts` 找不到 `sample-outputs/`
-5. **超时设置**：完整加载测试可能需要较长时间（大量 API 调用），设置足够的 `timeout`
+1. **Async handling**: Although API functions are synchronous, TanStack Query uses Promises internally; tests need `waitFor` to await state updates
+2. **QueryClient isolation**: Each test case uses an independent `QueryClient` to avoid cache interference
+3. **Disable retries**: Set `retry` to `false` in tests to prevent error retries from affecting results
+4. **Working directory**: Tests must run from the project root (`npx vitest`), otherwise `pagination.ts` cannot find `sample-outputs/`
+5. **Timeout settings**: Full loading tests may take longer (many API calls); set sufficient `timeout`
 
 ---
 
-## 7. 运行与调试
+## 7. Running and Debugging
 
-### 7.1 环境准备
+### 7.1 Environment Setup
 
 ```bash
-# 安装依赖
+# Install dependencies
 npm install
 
-# 验证 TypeScript 编译
+# Verify TypeScript compilation
 npx tsc --noEmit
 ```
 
-### 7.2 运行测试
+### 7.2 Running Tests
 
 ```bash
-# 运行所有测试（单次）
+# Run all tests (single run)
 npx vitest run
 
-# 监听模式（开发时使用）
+# Watch mode (for development)
 npx vitest
 
-# 运行特定测试文件
+# Run specific test file
 npx vitest run src/useDeals.test.ts
 
-# 运行匹配名称的测试
-npx vitest run -t "查询路由"
+# Run tests matching a name
+npx vitest run -t "Query Routing"
 ```
 
-### 7.3 调试技巧
+### 7.3 Debugging Tips
 
-1. **查看 API 调用**：在测试中使用 `vi.spyOn` 监控 API 函数，检查调用参数
-2. **查看缓冲区状态**：可在 Hook 中临时导出内部状态用于调试
-3. **随机性问题**：`pagination.ts` 中 `getRandomResultCount` 使用 `Math.random()`，如需确定性测试，可 mock：
+1. **Inspect API calls**: Use `vi.spyOn` in tests to monitor API functions and check call parameters
+2. **Inspect buffer state**: Temporarily export internal state from the Hook for debugging
+3. **Randomness issues**: `pagination.ts` uses `Math.random()` in `getRandomResultCount`; for deterministic tests, you can mock it:
    ```typescript
-   vi.spyOn(Math, "random").mockReturnValue(0.99); // 总是返回最大值
+   vi.spyOn(Math, "random").mockReturnValue(0.99); // Always return max value
    ```
-4. **数据验证**：直接调用 API 函数检查返回数据，不经过 Hook：
+4. **Data validation**: Call API functions directly to check returned data without going through the Hook:
    ```typescript
    import { dealsByDate } from "./api.js";
    const result = dealsByDate({ search_by_time: "2026-07-06" });
    console.log(result.data.dealsByDate.items.length);
    ```
 
-### 7.4 常见问题
+### 7.4 Common Issues
 
-| 问题 | 原因 | 解决方案 |
-|------|------|---------|
-| `Error: ENOENT: no such file or directory` | 未从项目根目录运行 | 确保 `cwd` 为包含 `sample-outputs/` 的目录 |
-| `nextToken does not match query` | 切换 listingType 时复用了旧 token | 检查 queryKey 是否包含 listingType |
-| `nextToken does not match sortDirection` | 切换排序时复用了旧 token | 检查 queryKey 是否包含 sortDirection |
-| 测试超时 | exhaustAll 模式调用次数多 | 增加 `waitFor` 的 `timeout` |
-| `act()` 警告 | 状态更新未包裹在 `act` 中 | 使用 `@testing-library/react` 的 `act` 包裹操作 |
+| Issue | Cause | Solution |
+|-------|-------|----------|
+| `Error: ENOENT: no such file or directory` | Not running from project root | Ensure `cwd` is the directory containing `sample-outputs/` |
+| `nextToken does not match query` | Reusing old token when switching listingType | Check that queryKey includes listingType |
+| `nextToken does not match sortDirection` | Reusing old token when switching sort | Check that queryKey includes sortDirection |
+| Test timeout | exhaustAll mode makes many calls | Increase `waitFor` timeout |
+| `act()` warning | State update not wrapped in `act` | Use `act` from `@testing-library/react` to wrap operations |

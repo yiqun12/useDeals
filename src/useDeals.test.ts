@@ -32,8 +32,8 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 // Test 1: Query Routing
 // ---------------------------------------------------------------------------
-describe("查询路由", () => {
-  it("listingType='recent' 应调用 dealsByDate", async () => {
+describe("Query Routing", () => {
+  it("listingType='recent' should call dealsByDate", async () => {
     const spy = vi.spyOn(api, "dealsByDate");
     renderHook(() => useDeals({ listingType: "recent" }), {
       wrapper: createWrapper(),
@@ -48,7 +48,7 @@ describe("查询路由", () => {
     );
   });
 
-  it("listingType='top' 应调用 dealsByIsTopDealAndUpdatedAt", async () => {
+  it("listingType='top' should call dealsByIsTopDealAndUpdatedAt", async () => {
     const spy = vi.spyOn(api, "dealsByIsTopDealAndUpdatedAt");
     renderHook(() => useDeals({ listingType: "top" }), {
       wrapper: createWrapper(),
@@ -63,7 +63,7 @@ describe("查询路由", () => {
     );
   });
 
-  it("listingType='lightning' 应调用 dealsByIsLightningDealAndUpdatedAt", async () => {
+  it("listingType='lightning' should call dealsByIsLightningDealAndUpdatedAt", async () => {
     const spy = vi.spyOn(api, "dealsByIsLightningDealAndUpdatedAt");
     renderHook(() => useDeals({ listingType: "lightning" }), {
       wrapper: createWrapper(),
@@ -82,8 +82,8 @@ describe("查询路由", () => {
 // ---------------------------------------------------------------------------
 // Test 2: Sort / ListingType Reset
 // ---------------------------------------------------------------------------
-describe("排序重置", () => {
-  it("切换 sortDirection 应清空数据并重新请求", async () => {
+describe("Sort Reset", () => {
+  it("switching sortDirection should clear data and re-fetch", async () => {
     const wrapper = createWrapper();
     const { result, rerender } = renderHook(
       ({ sortDirection }: { sortDirection: "ASC" | "DESC" }) =>
@@ -109,7 +109,7 @@ describe("排序重置", () => {
     expect(result.current.deals[0]?.id).not.toBe(ascDeals[0]?.id);
   });
 
-  it("切换 listingType 应清空数据并重新请求", async () => {
+  it("switching listingType should clear data and re-fetch", async () => {
     const wrapper = createWrapper();
     const { result, rerender } = renderHook(
       ({ listingType }: { listingType: ListingType }) =>
@@ -139,8 +139,8 @@ describe("排序重置", () => {
 // ---------------------------------------------------------------------------
 // Test 3 (Stretch A): Exhaust Full Result Set
 // ---------------------------------------------------------------------------
-describe("完整加载 (Stretch A)", () => {
-  it("exhaustAll 模式应加载全部 1000 条 deals (ASC)", async () => {
+describe("Full Loading (Stretch A)", () => {
+  it("exhaustAll mode should load all 1000 deals (ASC)", async () => {
     const { result } = renderHook(
       () => useDeals({ listingType: "recent", exhaustAll: true }),
       { wrapper: createWrapper() },
@@ -166,7 +166,7 @@ describe("完整加载 (Stretch A)", () => {
     }
   });
 
-  it("exhaustAll + DESC 应按降序排列", async () => {
+  it("exhaustAll + DESC should sort in descending order", async () => {
     const { result } = renderHook(
       () =>
         useDeals({
@@ -198,8 +198,8 @@ describe("完整加载 (Stretch A)", () => {
 // ---------------------------------------------------------------------------
 // Test 4 (Stretch B): Consistent Page Sizes
 // ---------------------------------------------------------------------------
-describe("一致页面大小 (Stretch B)", () => {
-  it("每次 fetchNextPage 增量应为固定 pageSize（最后页除外）", async () => {
+describe("Consistent Page Sizes (Stretch B)", () => {
+  it("each fetchNextPage increment should equal pageSize (except last page)", async () => {
     const TARGET_PAGE_SIZE = 20;
     const { result } = renderHook(
       () =>
@@ -243,7 +243,7 @@ describe("一致页面大小 (Stretch B)", () => {
     expect(increments[increments.length - 1]).toBeGreaterThan(0);
   });
 
-  it("配合 exhaustAll 仍应返回 1000 条唯一 deals", async () => {
+  it("with exhaustAll should still return 1000 unique deals", async () => {
     const { result } = renderHook(
       () =>
         useDeals({

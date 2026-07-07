@@ -1,156 +1,156 @@
-# useDeals Hook 详细设计文档
+# useDeals Hook Detailed Design Document
 
-## 1. 系统架构总览
+## 1. System Architecture Overview
 
-### 1.1 架构分层
+### 1.1 Architecture Layers
 
 ```mermaid
 graph TB
-    subgraph consumerLayer [消费者层]
-        RC[React 组件]
+    subgraph consumerLayer [Consumer Layer]
+        RC[React Component]
     end
 
-    subgraph hookLayer [Hook 层]
+    subgraph hookLayer [Hook Layer]
         UD[useDeals Hook]
-        BUF[内部缓冲区 Buffer]
+        BUF[Internal Buffer]
     end
 
-    subgraph queryLayer [查询管理层]
+    subgraph queryLayer [Query Management Layer]
         TQ[TanStack Query useInfiniteQuery]
-        QC[QueryClient 缓存]
+        QC[QueryClient Cache]
     end
 
-    subgraph apiLayer [API 层]
+    subgraph apiLayer [API Layer]
         DBD[dealsByDate]
         DBT[dealsByIsTopDealAndUpdatedAt]
         DBL[dealsByIsLightningDealAndUpdatedAt]
     end
 
-    subgraph dataLayer [数据层]
-        PG[paginateDeals 分页引擎]
-        DS[sample-outputs JSON 数据集]
+    subgraph dataLayer [Data Layer]
+        PG[paginateDeals Pagination Engine]
+        DS[sample-outputs JSON Dataset]
     end
 
     RC -->|"options: listingType, sortDirection, pageSize, exhaustAll"| UD
-    UD -->|"管理缓冲区"| BUF
-    UD -->|"配置查询"| TQ
-    TQ <-->|"缓存管理"| QC
-    TQ -->|"调用对应 API"| DBD
-    TQ -->|"调用对应 API"| DBT
-    TQ -->|"调用对应 API"| DBL
+    UD -->|"manages buffer"| BUF
+    UD -->|"configures query"| TQ
+    TQ <-->|"cache management"| QC
+    TQ -->|"calls corresponding API"| DBD
+    TQ -->|"calls corresponding API"| DBT
+    TQ -->|"calls corresponding API"| DBL
     DBD --> PG
     DBT --> PG
     DBL --> PG
-    PG -->|"读取数据"| DS
+    PG -->|"reads data"| DS
 ```
 
-### 1.2 职责边界
+### 1.2 Responsibility Boundaries
 
-| 层级 | 职责 | 不负责 |
-|------|------|--------|
-| **useDeals Hook** | 查询路由、参数组装、缓冲区管理、一致页面大小、自动完整加载 | 数据排序、分页游标编解码 |
-| **TanStack Query** | 缓存管理、请求状态跟踪、自动 refetch、infinite query 分页 | 业务逻辑、缓冲区管理 |
-| **API 函数** | 组装请求参数、调用分页引擎、返回类型化响应 | 排序实现、数据存储 |
-| **分页引擎** | 数据排序、随机返回数量、nextToken 编解码、数据校验 | 缓存、UI 状态 |
+| Layer | Responsibilities | Not Responsible For |
+|-------|-----------------|---------------------|
+| **useDeals Hook** | Query routing, parameter assembly, buffer management, consistent page sizes, auto full loading | Data sorting, pagination cursor encoding/decoding |
+| **TanStack Query** | Cache management, request state tracking, auto refetch, infinite query pagination | Business logic, buffer management |
+| **API Functions** | Assembling request parameters, calling pagination engine, returning typed responses | Sort implementation, data storage |
+| **Pagination Engine** | Data sorting, random return count, nextToken encoding/decoding, data validation | Caching, UI state |
 
-### 1.3 数据流
+### 1.3 Data Flow
 
 ```mermaid
 sequenceDiagram
-    participant C as React 组件
+    participant C as React Component
     participant H as useDeals Hook
-    participant B as 内部缓冲区
+    participant B as Internal Buffer
     participant TQ as TanStack Query
-    participant API as API 函数
-    participant PG as 分页引擎
+    participant API as API Function
+    participant PG as Pagination Engine
 
-    C->>H: 传入 options
-    H->>TQ: 配置 useInfiniteQuery
-    TQ->>API: queryFn 调用
+    C->>H: Pass options
+    H->>TQ: Configure useInfiniteQuery
+    TQ->>API: queryFn call
     API->>PG: paginateDeals(queryKey, options)
     PG-->>API: ModelDealConnection {items, nextToken}
-    API-->>TQ: 类型化响应
+    API-->>TQ: Typed response
     TQ-->>H: InfiniteData<pages>
-    H->>B: 将 items 追加到缓冲区
-    H-->>C: 返回 {deals, hasNextPage, fetchNextPage, ...}
+    H->>B: Append items to buffer
+    H-->>C: Return {deals, hasNextPage, fetchNextPage, ...}
 ```
 
 ---
 
-## 2. Hook 接口设计
+## 2. Hook Interface Design
 
-### 2.1 输入参数类型
+### 2.1 Input Parameter Types
 
 ```typescript
 type ListingType = "recent" | "top" | "lightning";
 
 interface UseDealsOptions {
-  /** 交易列表类型，映射到不同的 API 查询函数 */
+  /** Deal listing type, maps to different API query functions */
   listingType: ListingType;
 
-  /** 排序方向，默认 "ASC" */
+  /** Sort direction, defaults to "ASC" */
   sortDirection?: ModelSortDirection;
 
   /**
-   * 消费者期望的固定页面大小。
-   * 启用后，Hook 内部缓冲 API 返回的不定量数据，
-   * 对外呈现固定大小的分页。
-   * 默认值: 20
+   * Consumer's expected fixed page size.
+   * When enabled, the Hook internally buffers variable-length API responses
+   * and presents fixed-size pagination to consumers.
+   * Default: 20
    */
   pageSize?: number;
 
   /**
-   * 是否自动加载全部数据。
-   * 启用后，Hook 会在每次成功获取后自动请求下一页，
-   * 直到 nextToken 为 null。
+   * Whether to automatically load all data.
+   * When enabled, the Hook automatically requests the next page after each
+   * successful fetch, until nextToken is null.
    */
   exhaustAll?: boolean;
 }
 ```
 
-### 2.2 返回值类型
+### 2.2 Return Value Types
 
 ```typescript
 interface UseDealsReturn {
-  /** 当前已加载且可供消费的交易列表 */
+  /** Currently loaded and consumable deal list */
   deals: Deal[];
 
-  /** 初次加载中（无任何数据时） */
+  /** Initial loading (no data yet) */
   isLoading: boolean;
 
-  /** 正在加载更多数据（已有部分数据） */
+  /** Loading more data (already has some data) */
   isFetchingMore: boolean;
 
-  /** 是否还有更多数据可加载 */
+  /** Whether there is more data available to load */
   hasNextPage: boolean;
 
-  /** 手动触发加载下一页 */
+  /** Manually trigger loading the next page */
   fetchNextPage: () => void;
 
-  /** 是否已加载完全部数据（exhaustAll 模式下有意义） */
+  /** Whether all data has been fully loaded (meaningful in exhaustAll mode) */
   isExhausted: boolean;
 
-  /** 错误信息 */
+  /** Error information */
   error: Error | null;
 }
 ```
 
-### 2.3 使用示例
+### 2.3 Usage Examples
 
 ```tsx
-// 基本用法：加载最近交易，手动翻页
+// Basic usage: load recent deals, manual pagination
 const { deals, hasNextPage, fetchNextPage, isLoading } = useDeals({
   listingType: "recent",
   sortDirection: "DESC",
 });
 
-// 完整加载模式：自动加载全部 1000 条
+// Full loading mode: automatically load all 1000 items
 const { deals, isExhausted } = useDeals({
   listingType: "top",
   exhaustAll: true,
 });
 
-// 一致页面大小模式：每次 fetchNextPage 给出 20 条
+// Consistent page size mode: each fetchNextPage yields 20 items
 const { deals, fetchNextPage, hasNextPage } = useDeals({
   listingType: "lightning",
   sortDirection: "DESC",
@@ -160,9 +160,9 @@ const { deals, fetchNextPage, hasNextPage } = useDeals({
 
 ---
 
-## 3. 查询路由机制
+## 3. Query Routing Mechanism
 
-### 3.1 ListingType 到 API 函数映射
+### 3.1 ListingType to API Function Mapping
 
 ```typescript
 const QUERY_CONFIG: Record<ListingType, {
@@ -192,44 +192,44 @@ const QUERY_CONFIG: Record<ListingType, {
 };
 ```
 
-### 3.2 查询路由流程
+### 3.2 Query Routing Flow
 
 ```mermaid
 flowchart LR
-    LT[listingType] --> SW{路由选择}
+    LT[listingType] --> SW{Route Selection}
     SW -->|"recent"| R["dealsByDate<br/>search_by_time: string"]
     SW -->|"top"| T["dealsByIsTopDealAndUpdatedAt<br/>isTopDeal: true"]
     SW -->|"lightning"| L["dealsByIsLightningDealAndUpdatedAt<br/>isLightningDeal: true"]
 ```
 
-### 3.3 排序字段映射
+### 3.3 Sort Field Mapping
 
-各查询类型在服务端使用不同的排序字段（由分页引擎内部决定），Hook 不需要关心排序字段，仅需传递 `sortDirection`：
+Each query type uses a different sort field on the server side (determined internally by the pagination engine). The Hook does not need to know the sort field; it only passes `sortDirection`:
 
-| ListingType | DealQueryKey | 服务端排序字段 |
-|-------------|-------------|---------------|
+| ListingType | DealQueryKey | Server Sort Field |
+|-------------|-------------|-------------------|
 | `recent` | `dealsByDate` | `createdAt` |
 | `top` | `dealsByIsTopDealAndUpdatedAt` | `updatedAt` |
 | `lightning` | `dealsByIsLightningDealAndUpdatedAt` | `updatedAt` |
 
 ---
 
-## 4. 状态管理与重置逻辑
+## 4. State Management and Reset Logic
 
-### 4.1 TanStack Query queryKey 设计
+### 4.1 TanStack Query queryKey Design
 
 ```typescript
 const queryKey = ["deals", listingType, sortDirection] as const;
 ```
 
-当 `listingType` 或 `sortDirection` 发生变化时，`queryKey` 也随之变化。TanStack Query 会自动将旧 queryKey 的缓存标记为 stale，并为新 queryKey 发起全新请求。这确保了：
-- 旧数据被自动丢弃（不会展示给消费者）
-- 新请求从 `nextToken = undefined`（即第一页）开始
-- 不会出现跨 queryKey/sortDirection 复用旧 nextToken 导致分页引擎抛异常的情况
+When `listingType` or `sortDirection` changes, `queryKey` changes accordingly. TanStack Query automatically marks the old queryKey's cache as stale and initiates a fresh request for the new queryKey. This ensures:
+- Old data is automatically discarded (not shown to consumers)
+- New requests start from `nextToken = undefined` (i.e., the first page)
+- No cross-queryKey/sortDirection reuse of old nextToken that would cause the pagination engine to throw
 
-### 4.2 内部缓冲区重置
+### 4.2 Internal Buffer Reset
 
-当 `queryKey` 变化时，Hook 内部维护的缓冲区（用于一致页面大小模式）也必须同步清空。实现方式：
+When `queryKey` changes, the Hook's internal buffer (used for consistent page size mode) must also be cleared synchronously. Implementation:
 
 ```typescript
 const prevKeyRef = useRef(queryKey);
@@ -243,34 +243,34 @@ useEffect(() => {
 }, [queryKey]);
 ```
 
-### 4.3 状态机
+### 4.3 State Machine
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle: 初始化
-    Idle --> Loading: 首次请求触发
-    Loading --> Loaded: 首页数据到达
-    Loaded --> FetchingMore: fetchNextPage 调用
-    FetchingMore --> Loaded: 新页数据到达
+    [*] --> Idle: Initialize
+    Idle --> Loading: First request triggered
+    Loading --> Loaded: First page data arrives
+    Loaded --> FetchingMore: fetchNextPage called
+    FetchingMore --> Loaded: New page data arrives
     Loaded --> Exhausted: nextToken === null
     FetchingMore --> Exhausted: nextToken === null
 
-    Loading --> Error: 请求失败
-    FetchingMore --> Error: 请求失败
+    Loading --> Error: Request failed
+    FetchingMore --> Error: Request failed
 
-    Loaded --> Idle: listingType/sortDirection 变更
-    FetchingMore --> Idle: listingType/sortDirection 变更
-    Exhausted --> Idle: listingType/sortDirection 变更
-    Error --> Idle: listingType/sortDirection 变更
+    Loaded --> Idle: listingType/sortDirection changed
+    FetchingMore --> Idle: listingType/sortDirection changed
+    Exhausted --> Idle: listingType/sortDirection changed
+    Error --> Idle: listingType/sortDirection changed
 ```
 
 ---
 
-## 5. 分页策略
+## 5. Pagination Strategies
 
-### 5.1 基本分页
+### 5.1 Basic Pagination
 
-使用 TanStack Query 的 `useInfiniteQuery`，核心配置：
+Using TanStack Query's `useInfiniteQuery`, core configuration:
 
 ```typescript
 const infiniteQuery = useInfiniteQuery({
@@ -294,11 +294,11 @@ const infiniteQuery = useInfiniteQuery({
 });
 ```
 
-消费者调用 `fetchNextPage()` 即可加载下一页，TanStack Query 会自动管理 `nextToken` 的传递。
+Consumers call `fetchNextPage()` to load the next page; TanStack Query automatically manages `nextToken` passing.
 
-### 5.2 完整加载模式（Stretch A）
+### 5.2 Full Loading Mode (Stretch A)
 
-当 `exhaustAll = true` 时，Hook 在每次成功获取一页数据后自动触发下一页请求：
+When `exhaustAll = true`, the Hook automatically triggers the next page request after each successful fetch:
 
 ```typescript
 useEffect(() => {
@@ -308,149 +308,149 @@ useEffect(() => {
 }, [exhaustAll, infiniteQuery.hasNextPage, infiniteQuery.isFetchingNextPage, infiniteQuery.data]);
 ```
 
-终止条件：`getNextPageParam` 返回 `undefined`（即 `nextToken === null` 时不返回值），TanStack Query 会自动将 `hasNextPage` 设为 `false`。
+Termination condition: `getNextPageParam` returns `undefined` (i.e., when `nextToken === null`), TanStack Query automatically sets `hasNextPage` to `false`.
 
-**约束保证：**
-- 总计返回 1,000 条 deals（每个数据集的固定大小）
-- 所有 `id` 唯一（分页引擎保证不重复）
-- 排序顺序正确（分页引擎在分页前已排序）
+**Guarantees:**
+- Returns a total of 1,000 deals (fixed size of each dataset)
+- All `id`s are unique (guaranteed by pagination engine)
+- Sort order is correct (pagination engine sorts before paginating)
 
-### 5.3 一致页面大小模式（Stretch B）
+### 5.3 Consistent Page Size Mode (Stretch B)
 
-#### 5.3.1 问题背景
+#### 5.3.1 Problem Background
 
-模拟 API 的 `limit` 参数是最大值而非精确值。调用 `limit: 20` 可能返回 1~20 条数据。直接暴露给消费者会导致页面大小不一致（如 `[14, 2, 8, ...]`）。
+The mock API's `limit` parameter is a maximum, not an exact value. Calling with `limit: 20` may return 1~20 items. Directly exposing this to consumers results in inconsistent page sizes (e.g., `[14, 2, 8, ...]`).
 
-#### 5.3.2 解决方案：内部缓冲区
+#### 5.3.2 Solution: Internal Buffer
 
 ```mermaid
 flowchart TB
-    subgraph apiSide [API 侧]
-        API[API 返回不定量数据]
+    subgraph apiSide [API Side]
+        API[API returns variable-length data]
     end
 
-    subgraph bufferSide [缓冲区]
-        BUF["内部缓冲区 buffer[]"]
+    subgraph bufferSide [Buffer]
+        BUF["Internal buffer[]"]
     end
 
-    subgraph consumerSide [消费者侧]
-        PAGE["固定大小页面<br/>如: 20, 20, 20, ..."]
+    subgraph consumerSide [Consumer Side]
+        PAGE["Fixed-size pages<br/>e.g.: 20, 20, 20, ..."]
     end
 
-    API -->|"追加: 4条, 3条, 8条, ..."| BUF
-    BUF -->|"取出: 固定 pageSize 条"| PAGE
+    API -->|"append: 4, 3, 8 items, ..."| BUF
+    BUF -->|"extract: fixed pageSize items"| PAGE
 ```
 
-#### 5.3.3 缓冲区工作原理
+#### 5.3.3 Buffer Working Principle
 
-Hook 维护以下内部状态：
+The Hook maintains the following internal state:
 
 ```typescript
-// TanStack Query 拿到的所有原始数据（平铺）
+// All raw data fetched by TanStack Query (flattened)
 const allFetchedDeals: Deal[] = infiniteQuery.data?.pages.flatMap(p => p.items) ?? [];
 
-// 已经暴露给消费者的页数
+// Number of pages already exposed to the consumer
 const [exposedPageCount, setExposedPageCount] = useState(0);
 
-// 消费者可见的 deals = 前 (exposedPageCount * pageSize) 条
+// Consumer-visible deals = first (exposedPageCount * pageSize) items
 const deals = allFetchedDeals.slice(0, exposedPageCount * pageSize);
 ```
 
-#### 5.3.4 fetchNextPage 逻辑
+#### 5.3.4 fetchNextPage Logic
 
-消费者调用 `fetchNextPage()` 时：
+When the consumer calls `fetchNextPage()`:
 
-1. 计算下一页需要的 deals 数量：`needCount = (exposedPageCount + 1) * pageSize`
-2. 如果 `allFetchedDeals.length >= needCount`：
-   - 直接从缓冲区切片，`exposedPageCount += 1`
-3. 如果 `allFetchedDeals.length < needCount` 且 `hasNextPage`：
-   - 持续调用 API 获取更多数据直到缓冲区充足
-   - 缓冲区满足后再暴露给消费者
-4. 如果 `allFetchedDeals.length < needCount` 且 `!hasNextPage`：
-   - 这是最后一页，不足 pageSize 也可以暴露
+1. Calculate the number of deals needed for the next page: `needCount = (exposedPageCount + 1) * pageSize`
+2. If `allFetchedDeals.length >= needCount`:
+   - Slice directly from the buffer, `exposedPageCount += 1`
+3. If `allFetchedDeals.length < needCount` and `hasNextPage`:
+   - Continue calling the API for more data until buffer is sufficient
+   - Expose to consumer after buffer is adequate
+4. If `allFetchedDeals.length < needCount` and `!hasNextPage`:
+   - This is the last page; expose even if less than pageSize
 
 ```mermaid
 flowchart TD
-    START[fetchNextPage 调用] --> CALC["计算 needCount =<br/> exposedPageCount + 1 x pageSize"]
-    CALC --> CHECK{缓冲区是否充足?}
-    CHECK -->|"allFetched >= needCount"| EXPOSE[exposedPageCount += 1<br/>切片暴露给消费者]
-    CHECK -->|"allFetched < needCount"| HAS{还有下一页?}
-    HAS -->|有| FETCH[调用 infiniteQuery.fetchNextPage<br/>获取更多数据填充缓冲区]
+    START[fetchNextPage called] --> CALC["Calculate needCount =<br/> exposedPageCount + 1 x pageSize"]
+    CALC --> CHECK{Buffer sufficient?}
+    CHECK -->|"allFetched >= needCount"| EXPOSE[exposedPageCount += 1<br/>Slice and expose to consumer]
+    CHECK -->|"allFetched < needCount"| HAS{Has next page?}
+    HAS -->|Yes| FETCH[Call infiniteQuery.fetchNextPage<br/>to fill buffer with more data]
     FETCH --> CHECK
-    HAS -->|没有| LAST[暴露最后一页<br/>数量可能少于 pageSize]
+    HAS -->|No| LAST[Expose last page<br/>count may be less than pageSize]
 ```
 
-#### 5.3.5 一致性保证
+#### 5.3.5 Consistency Guarantees
 
-| 保证项 | 实现方式 |
-|--------|---------|
-| 每页固定大小 | 缓冲区充足后才暴露，切片长度固定为 `pageSize` |
-| 最后一页可短 | 当 API 无更多数据时，允许不足 `pageSize` 的最后页 |
-| 无重复 | TanStack Query 的 pages 数组有序追加，分页引擎保证无重复 |
-| 无跳过 | 按顺序从缓冲区切片，不跳过任何 deal |
-| 顺序正确 | 分页引擎在排序后再分页，Hook 按 pages 顺序平铺 |
+| Guarantee | Implementation |
+|-----------|---------------|
+| Fixed page size | Only expose after buffer is sufficient; slice length is fixed at `pageSize` |
+| Last page may be shorter | When API has no more data, allow a final page with fewer than `pageSize` items |
+| No duplicates | TanStack Query's pages array appends in order; pagination engine guarantees no duplicates |
+| No skips | Slice sequentially from buffer; no deals are skipped |
+| Correct order | Pagination engine sorts before paginating; Hook flattens in page order |
 
 ---
 
-## 6. 错误处理
+## 6. Error Handling
 
-### 6.1 API 层异常
+### 6.1 API Layer Exceptions
 
-分页引擎在以下情况会抛出异常：
+The pagination engine throws exceptions in the following cases:
 
-| 异常条件 | 错误信息 | Hook 预防措施 |
-|---------|---------|-------------|
-| `nextToken` 的 queryKey 与当前查询不匹配 | `"nextToken does not match query"` | 切换 listingType 时通过 queryKey 变化自动重置 |
-| `nextToken` 的 sortDirection 与当前不匹配 | `"nextToken does not match sortDirection"` | 切换 sortDirection 时通过 queryKey 变化自动重置 |
-| `limit <= 0` | `"limit must be greater than 0"` | pageSize 默认 20，类型约束防止非法值 |
-| `nextToken` 的 offset 超出范围 | `"nextToken offset is out of range"` | 正常流程不会触发 |
+| Exception Condition | Error Message | Hook Prevention |
+|--------------------|---------------|-----------------|
+| `nextToken`'s queryKey doesn't match current query | `"nextToken does not match query"` | Auto-reset via queryKey change when switching listingType |
+| `nextToken`'s sortDirection doesn't match current | `"nextToken does not match sortDirection"` | Auto-reset via queryKey change when switching sortDirection |
+| `limit <= 0` | `"limit must be greater than 0"` | pageSize defaults to 20; type constraints prevent invalid values |
+| `nextToken`'s offset is out of range | `"nextToken offset is out of range"` | Normal flow will not trigger this |
 
-### 6.2 TanStack Query 错误处理
+### 6.2 TanStack Query Error Handling
 
-TanStack Query 内置重试机制（默认重试 3 次），Hook 通过返回值的 `error` 字段将异常传递给消费者：
+TanStack Query has built-in retry mechanism (3 retries by default). The Hook passes exceptions to consumers via the `error` field in the return value:
 
 ```typescript
 const error = infiniteQuery.error ?? null;
 ```
 
-### 6.3 参数变更竞态
+### 6.3 Parameter Change Race Conditions
 
-当用户快速切换 `listingType` 或 `sortDirection` 时，TanStack Query 会自动取消正在进行的旧请求（通过 AbortSignal），并为新 queryKey 发起请求，不会产生竞态条件。
-
----
-
-## 7. 边界情况
-
-### 7.1 空结果集
-
-虽然当前每个数据集包含 1,000 条数据，但 Hook 设计应处理空数据集：
-- 首次请求返回 `items: []` + `nextToken: null`
-- `deals` 返回空数组，`hasNextPage` 为 `false`，`isExhausted` 为 `true`
-
-### 7.2 最后一页不足 pageSize
-
-一致页面大小模式下：
-- 1,000 条数据按 pageSize=20 分页，恰好 50 页，每页 20 条
-- 如果 pageSize 不能整除总数（如 pageSize=30），最后一页只有 `1000 % 30 = 10` 条
-- Hook 在 API 无更多数据时，将剩余数据作为最后一页暴露
-
-### 7.3 连续快速切换参数
-
-- TanStack Query 的 queryKey 机制天然处理此场景
-- 每次 queryKey 变化，旧查询停止，新查询启动
-- 缓冲区同步清空，消费者看到的 deals 立即变为空数组或新数据
-
-### 7.4 exhaustAll 模式下的性能
-
-- 1,000 条数据在 API 返回量随机（1~20）的情况下，平均需要约 95 次 API 调用
-- 所有调用是同步的（模拟 API 读本地文件），不存在网络延迟
-- 但在真实场景中需要考虑请求频率限制和内存占用
+When users rapidly switch `listingType` or `sortDirection`, TanStack Query automatically cancels in-flight old requests (via AbortSignal) and initiates requests for the new queryKey, preventing race conditions.
 
 ---
 
-## 8. 类型系统设计
+## 7. Edge Cases
 
-### 8.1 完整类型定义
+### 7.1 Empty Result Set
+
+Although each dataset currently contains 1,000 items, the Hook design should handle empty datasets:
+- First request returns `items: []` + `nextToken: null`
+- `deals` returns an empty array, `hasNextPage` is `false`, `isExhausted` is `true`
+
+### 7.2 Last Page Shorter Than pageSize
+
+In consistent page size mode:
+- 1,000 items with pageSize=20 yields exactly 50 pages, 20 items each
+- If pageSize doesn't evenly divide the total (e.g., pageSize=30), the last page has only `1000 % 30 = 10` items
+- The Hook exposes remaining data as the last page when API has no more data
+
+### 7.3 Rapid Consecutive Parameter Switching
+
+- TanStack Query's queryKey mechanism naturally handles this scenario
+- Each queryKey change stops the old query and starts a new one
+- Buffer is cleared synchronously; consumer sees deals become empty array or new data immediately
+
+### 7.4 Performance in exhaustAll Mode
+
+- With 1,000 items and random API return amounts (1~20), approximately 95 API calls are needed on average
+- All calls are synchronous (mock API reads local files), so there's no network latency
+- In real scenarios, request rate limiting and memory usage should be considered
+
+---
+
+## 8. Type System Design
+
+### 8.1 Complete Type Definitions
 
 ```typescript
 import type { Deal, ModelSortDirection, ModelDealConnection, DealQueryKey } from "./types";
@@ -482,84 +482,84 @@ export interface QueryConfig {
 }
 ```
 
-### 8.2 类型依赖关系
+### 8.2 Type Dependency Graph
 
 ```mermaid
 graph LR
-    UD[useDeals.ts] -->|引用| T[types.ts]
-    UD -->|引用| A[api.ts]
-    A -->|引用| T
-    A -->|引用| P[pagination.ts]
-    P -->|引用| T
+    UD[useDeals.ts] -->|imports| T[types.ts]
+    UD -->|imports| A[api.ts]
+    A -->|imports| T
+    A -->|imports| P[pagination.ts]
+    P -->|imports| T
 
-    UD -.->|导出| LT[ListingType]
-    UD -.->|导出| UDO[UseDealsOptions]
-    UD -.->|导出| UDR[UseDealsReturn]
+    UD -.->|exports| LT[ListingType]
+    UD -.->|exports| UDO[UseDealsOptions]
+    UD -.->|exports| UDR[UseDealsReturn]
 ```
 
 ---
 
-## 9. 文件规模约束（300 行限制）
+## 9. File Size Constraints (300 Line Limit)
 
-### 9.1 约束规则
+### 9.1 Constraint Rules
 
-| 规则 | 说明 |
-|------|------|
-| 单文件上限 | 300 行（不含空行和纯注释行） |
-| 豁免文件 | CSS/样式文件、测试文件（`*.test.ts`） |
-| 适用范围 | `src/` 下所有 `.ts` / `.tsx` 业务代码文件 |
+| Rule | Description |
+|------|-------------|
+| Single file limit | 300 lines (excluding blank lines and pure comment lines) |
+| Exempt files | CSS/style files, test files (`*.test.ts`) |
+| Scope | All `.ts` / `.tsx` business code files under `src/` |
 
-### 9.2 各文件行数估算
+### 9.2 Line Count Estimates Per File
 
-| 文件 | 职责 | 预估行数 | 是否达标 |
-|------|------|---------|---------|
-| `src/useDeals.ts` | Hook 主体：类型定义 + 查询路由 + useInfiniteQuery + 缓冲区 + exhaustAll | ~180 行 | ✅ |
-| `src/types.ts` | 已提供，只读 | 124 行 | ✅ |
-| `src/api.ts` | 已提供，只读 | 55 行 | ✅ |
-| `src/pagination.ts` | 已提供，只读 | 174 行 | ✅ |
-| `src/useDeals.test.ts` | 测试文件 | ~300+ 行 | 豁免 |
+| File | Responsibility | Estimated Lines | Compliant |
+|------|---------------|-----------------|-----------|
+| `src/useDeals.ts` | Hook body: type defs + query routing + useInfiniteQuery + buffer + exhaustAll | ~180 lines | ✅ |
+| `src/types.ts` | Provided, read-only | 124 lines | ✅ |
+| `src/api.ts` | Provided, read-only | 55 lines | ✅ |
+| `src/pagination.ts` | Provided, read-only | 174 lines | ✅ |
+| `src/useDeals.test.ts` | Test file | ~300+ lines | Exempt |
 
-由于 `useDeals.ts` 预估 ~180 行，远低于 300 行上限，**无需拆分文件**。查询路由配置（`QUERY_CONFIG`）、类型定义、Hook 主体可全部放在同一文件中，符合 README 的预期结构。
+Since `useDeals.ts` is estimated at ~180 lines, well below the 300-line limit, **no file splitting is needed**. Query route configuration (`QUERY_CONFIG`), type definitions, and the Hook body can all reside in the same file, matching the README's expected structure.
 
-### 9.3 如果 Hook 超出 300 行的拆分策略
+### 9.3 Splitting Strategy If Hook Exceeds 300 Lines
 
-若后续功能扩展导致超限，可按以下方案拆分：
+If future feature expansion causes the limit to be exceeded, split as follows:
 
 ```
 src/
-├── useDeals.ts          # Hook 主体（~120 行）
-├── useDeals.config.ts   # QUERY_CONFIG + 类型导出（~60 行）
-└── useDeals.test.ts     # 测试（豁免）
+├── useDeals.ts          # Hook body (~120 lines)
+├── useDeals.config.ts   # QUERY_CONFIG + type exports (~60 lines)
+└── useDeals.test.ts     # Tests (exempt)
 ```
 
-拆分原则：**分页归一化和缓冲逻辑必须保留在 `useDeals.ts` 中**（README 要求："All pagination normalization and buffering logic belongs in `useDeals`"）。
+Splitting principle: **Pagination normalization and buffering logic must remain in `useDeals.ts`** (README requirement: "All pagination normalization and buffering logic belongs in `useDeals`").
 
 ---
 
-## 10. 数据库设计（第三范式）
+## 10. Database Design (Third Normal Form)
 
-> 注：README 需求文档聚焦于前端 Hook 实现，不涉及后端数据库。本节为补充设计，描述 `Deal` 实体在关系型数据库中的 3NF 存储方案，供后端参考。
+> Note: The README requirements document focuses on frontend Hook implementation and does not involve backend databases. This section is supplementary design describing the `Deal` entity's 3NF storage scheme in a relational database, for backend reference.
 
-### 10.1 原始数据结构分析
+### 10.1 Raw Data Structure Analysis
 
-`types.ts` 中的 `Deal` 接口是扁平化的宽表结构，存在以下 3NF 违规：
+The `Deal` interface in `types.ts` is a flat wide-table structure with the following 3NF violations:
 
-| 违规类型 | 具体字段 | 说明 |
-|---------|---------|------|
-| **传递依赖** | `poster_name`, `poster_img_url` → `poster_id` | 发布者信息依赖于 `poster_id`，而非直接依赖主键 `id` |
-| **冗余派生** | `title_lowercase` ← `title` | 小写版本可由应用层或数据库生成列计算 |
-| **冗余派生** | `description_lowercase` ← `description` | 同上 |
-| **冗余派生** | `forum_type_lowercase` ← `forum_type` | 同上 |
-| **冗余派生** | `sub_category_lowercase` ← `sub_category` | 同上 |
-| **冗余派生** | `dealer_type_lowercase` ← `dealer_type` | 同上 |
-| **多值属性** | `available_states[]` | 一对多关系应拆为独立表 |
-| **多值属性** | `available_store_addresses[]`, `available_store_zipcodes[]`, `available_store_geohashes[]` | 门店位置的多值属性 |
-| **多值属性** | `uploaded_img_links[]` | 图片链接列表 |
-| **多值属性** | `additionalTitles[]`, `additionalLinks[]` | 附加信息列表 |
+| Violation Type | Specific Fields | Description |
+|---------------|-----------------|-------------|
+| **Transitive dependency** | `poster_name`, `poster_img_url` → `poster_id` | Poster info depends on `poster_id`, not directly on PK `id` |
+| **Redundant derived** | `title_lowercase` ← `title` | Lowercase version can be computed by app layer or DB generated column |
+| **Redundant derived** | `description_lowercase` ← `description` | Same as above |
+| **Redundant derived** | `forum_type_lowercase` ← `forum_type` | Same as above |
+| **Redundant derived** | `sub_category_lowercase` ← `sub_category` | Same as above |
+| **Redundant derived** | `dealer_type_lowercase` ← `dealer_type` | Same as above |
+| **Multi-valued attribute** | `available_states[]` | One-to-many relationship should be split into a separate table |
+| **Multi-valued attribute** | `available_store_addresses[]`, `available_store_zipcodes[]`, `available_store_geohashes[]` | Store location multi-valued attributes |
+| **Multi-valued attribute** | `uploaded_img_links[]` | Image link list |
+| **Multi-valued attribute** | `additionalTitles[]`, `additionalLinks[]` | Additional info lists |
 
-### 10.2 3NF 表结构设计
+### 10.2 3NF Table Structure Design
 
-#### 表 1：`deals`（主表）
+#### Table 1: `deals` (Main Table)
 
 ```sql
 CREATE TABLE deals (
@@ -614,9 +614,9 @@ CREATE TABLE deals (
 );
 ```
 
-#### 表 2：`posters`（发布者表）
+#### Table 2: `posters` (Posters Table)
 
-消除 `poster_name`, `poster_img_url` 对 `poster_id` 的传递依赖：
+Eliminates the transitive dependency of `poster_name`, `poster_img_url` on `poster_id`:
 
 ```sql
 CREATE TABLE posters (
@@ -626,9 +626,9 @@ CREATE TABLE posters (
 );
 ```
 
-#### 表 3：`deal_promotions`（促销信息表）
+#### Table 3: `deal_promotions` (Promotions Table)
 
-将 `promotional_code`, `coupon`, `amazon_subscribe_save` 统一为促销条目：
+Unifies `promotional_code`, `coupon`, `amazon_subscribe_save` into promotion entries:
 
 ```sql
 CREATE TABLE deal_promotions (
@@ -642,9 +642,9 @@ CREATE TABLE deal_promotions (
 );
 ```
 
-#### 表 4：`deal_available_states`（适用州表）
+#### Table 4: `deal_available_states` (Available States Table)
 
-拆解 `available_states[]` 多值属性：
+Decomposes the `available_states[]` multi-valued attribute:
 
 ```sql
 CREATE TABLE deal_available_states (
@@ -656,9 +656,9 @@ CREATE TABLE deal_available_states (
 );
 ```
 
-#### 表 5：`deal_store_locations`（门店位置表）
+#### Table 5: `deal_store_locations` (Store Locations Table)
 
-拆解门店相关多值属性，每行代表一个门店位置：
+Decomposes store-related multi-valued attributes, each row represents one store location:
 
 ```sql
 CREATE TABLE deal_store_locations (
@@ -673,9 +673,9 @@ CREATE TABLE deal_store_locations (
 );
 ```
 
-#### 表 6：`deal_images`（图片表）
+#### Table 6: `deal_images` (Images Table)
 
-拆解 `uploaded_img_links[]` 多值属性：
+Decomposes the `uploaded_img_links[]` multi-valued attribute:
 
 ```sql
 CREATE TABLE deal_images (
@@ -688,9 +688,9 @@ CREATE TABLE deal_images (
 );
 ```
 
-#### 表 7：`deal_additional_info`（附加信息表）
+#### Table 7: `deal_additional_info` (Additional Info Table)
 
-拆解 `additionalTitles[]` 和 `additionalLinks[]`：
+Decomposes `additionalTitles[]` and `additionalLinks[]`:
 
 ```sql
 CREATE TABLE deal_additional_info (
@@ -704,16 +704,16 @@ CREATE TABLE deal_additional_info (
 );
 ```
 
-### 10.3 ER 关系图
+### 10.3 ER Relationship Diagram
 
 ```mermaid
 erDiagram
-    posters ||--o{ deals : "发布"
-    deals ||--o{ deal_promotions : "拥有促销"
-    deals ||--o{ deal_available_states : "适用州"
-    deals ||--o{ deal_store_locations : "门店位置"
-    deals ||--o{ deal_images : "商品图片"
-    deals ||--o{ deal_additional_info : "附加信息"
+    posters ||--o{ deals : "publishes"
+    deals ||--o{ deal_promotions : "has promotions"
+    deals ||--o{ deal_available_states : "available in states"
+    deals ||--o{ deal_store_locations : "store locations"
+    deals ||--o{ deal_images : "product images"
+    deals ||--o{ deal_additional_info : "additional info"
 
     posters {
         VARCHAR id PK
@@ -771,19 +771,19 @@ erDiagram
     }
 ```
 
-### 10.4 允许的冗余及理由
+### 10.4 Allowed Redundancies and Rationale
 
-| 冗余字段 | 保留位置 | 理由 |
-|---------|---------|------|
-| `forum_type` | `deals` 表直接存储，未单独建表 | 分类值有限且稳定，建表反而增加 JOIN 开销；可用 CHECK 约束保证一致性 |
-| `sub_category` | `deals` 表直接存储 | 同上 |
-| `dealer_type` | `deals` 表直接存储 | 同上 |
-| `*_lowercase` 字段 | **已去除** | 改用数据库生成列 `GENERATED ALWAYS AS (LOWER(column))` 或应用层处理 |
+| Redundant Field | Location | Rationale |
+|----------------|----------|-----------|
+| `forum_type` | Stored directly in `deals` table, not in a separate table | Limited and stable category values; a separate table would add JOIN overhead; CHECK constraints ensure consistency |
+| `sub_category` | Stored directly in `deals` table | Same as above |
+| `dealer_type` | Stored directly in `deals` table | Same as above |
+| `*_lowercase` fields | **Removed** | Replaced with database generated columns `GENERATED ALWAYS AS (LOWER(column))` or app-layer processing |
 
-### 10.5 3NF 验证
+### 10.5 3NF Verification
 
-| 范式 | 验证 | 结果 |
-|------|------|------|
-| **1NF** | 所有属性为原子值，多值属性已拆为独立表 | ✅ |
-| **2NF** | 所有非主键属性完全依赖于主键（无部分依赖） | ✅ |
-| **3NF** | 消除传递依赖：`poster_name`/`poster_img_url` 移至 `posters` 表，促销信息移至 `deal_promotions` | ✅ |
+| Normal Form | Verification | Result |
+|-------------|-------------|--------|
+| **1NF** | All attributes are atomic values; multi-valued attributes decomposed into separate tables | ✅ |
+| **2NF** | All non-key attributes fully depend on the primary key (no partial dependencies) | ✅ |
+| **3NF** | Transitive dependencies eliminated: `poster_name`/`poster_img_url` moved to `posters` table; promotion info moved to `deal_promotions` | ✅ |
